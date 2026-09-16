@@ -1,5 +1,5 @@
 package com.elearning.course.service.impl;
-
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import com.elearning.course.client.AuthServiceClient;
 import com.elearning.course.dto.CourseResponse;
 import com.elearning.course.dto.EnrollmentResponse;
@@ -92,18 +92,14 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .collect(Collectors.toList());
     }
 
-    private String resolveUserName(Long userId, String authorizationHeader) {
-        UserSummary user = fetchUser(userId, authorizationHeader);
-        return user != null ? user.getFirstName() + " " + user.getLastName() : "Student #" + userId;
+    @CircuitBreaker(name = "authService", fallbackMethod = "fetchUserFallback")
+    private UserSummary fetchUser(Long userId, String authorizationHeader) {
+        return authServiceClient.getUserById(userId, authorizationHeader);
     }
 
-    private UserSummary fetchUser(Long userId, String authorizationHeader) {
-        try {
-            return authServiceClient.getUserById(userId, authorizationHeader);
-        } catch (Exception e) {
-            log.warn("Could not resolve user {} via auth-service: {}", userId, e.getMessage());
-            return null;
-        }
+    private UserSummary fetchUserFallback(Long userId, String authorizationHeader, Throwable t) {
+        log.warn("Circuit breaker fallback triggered for user {}: {}", userId, t.getMessage());
+        return null;
     }
 
     private EnrollmentResponse toResponse(Enrollment enrollment) {
