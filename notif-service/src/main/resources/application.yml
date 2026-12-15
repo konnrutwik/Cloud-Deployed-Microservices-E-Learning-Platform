@@ -1,0 +1,25 @@
+server:
+  port: ${NOTIF_SERVICE_PORT:8083}
+
+spring:
+  application:
+    name: notif-service
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${NOTIF_DB_NAME:skillbridge_notif}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:Rutwik@0909}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    open-in-view: false
+
+jwt:
+  secret: ${JWT_SECRET:SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

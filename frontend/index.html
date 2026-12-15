@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkillBridge — Microservices E-Learning Platform</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div class="brand">SkillBridge E-Learning</div>
+    <div class="user-bar">
+      <span id="gatewayStatus" class="badge">Gateway: Checking...</span>
+      <span id="userLabel">Not signed in</span>
+      <button id="logoutBtn" class="secondary hidden" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="banner" class="status-banner">Welcome to SkillBridge. Sign in or register to enroll in courses and view notifications.</div>
+
+    <section id="authSection" class="grid-2">
+      <div class="panel">
+        <h2>Sign In</h2>
+        <form onsubmit="handleLogin(event)">
+          <label>Email</label>
+          <input id="loginEmail" type="email" value="riya.student@example.com" required />
+          <label>Password</label>
+          <input id="loginPassword" type="password" value="Password@123" required />
+          <button type="submit">Login</button>
+        </form>
+      </div>
+
+      <div class="panel">
+        <h2>Create Account</h2>
+        <form onsubmit="handleRegister(event)">
+          <label>Full Name</label>
+          <input id="regName" type="text" placeholder="Aarav Sharma" required />
+          <label>Email</label>
+          <input id="regEmail" type="email" placeholder="aarav@example.com" required />
+          <label>Password</label>
+          <input id="regPassword" type="password" value="Password@123" required />
+          <label>Role</label>
+          <select id="regRole">
+            <option value="STUDENT">STUDENT</option>
+            <option value="REVIEWER">REVIEWER</option>
+            <option value="ADMIN">ADMIN</option>
+          </select>
+          <button type="submit">Register</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="createCoursePanel" class="panel hidden">
+      <h2>Publish a Course (Admin / Reviewer)</h2>
+      <form onsubmit="handleCreateCourse(event)" class="grid-2">
+        <div>
+          <label>Course Title</label>
+          <input id="courseTitle" type="text" placeholder="Cloud-Native Java 21 & Spring Boot" required />
+          <label>Category</label>
+          <input id="courseCategory" type="text" value="Backend Engineering" required />
+        </div>
+        <div>
+          <label>Description</label>
+          <textarea id="courseDesc" rows="4" placeholder="Hands-on microservices architecture with Docker and MySQL." required></textarea>
+          <button type="submit">Create Course</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2>Course Catalog</h2>
+        <button class="secondary" onclick="loadCourses()">Refresh</button>
+      </div>
+      <div id="coursesList" class="card-list"></div>
+    </section>
+
+    <section id="notifPanel" class="panel hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2>My Notifications</h2>
+        <button class="secondary" onclick="loadNotifications()">Refresh</button>
+      </div>
+      <div id="notifList" class="card-list"></div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+package com.skillbridge.auth.controller;
+
+import com.skillbridge.auth.dto.RegisterRequest;
+import com.skillbridge.auth.dto.UserResponse;
+import com.skillbridge.auth.service.AuthService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+    private final AuthService authService;
+
+    public UserController(AuthService authService) {
+        this.authService = authService;
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser(Authentication authentication) {
+        return ResponseEntity.ok(authService.getCurrentUser(authentication.getName()));
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'REVIEWER')")
+    public ResponseEntity<List<UserResponse>> getAllUsers() {
+        return ResponseEntity.ok(authService.getAllUsers());
+    }
+
+    @PostMapping("/reviewers")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> createReviewer(@Valid @RequestBody RegisterRequest request) {
+        UserResponse created = authService.createReviewer(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+}

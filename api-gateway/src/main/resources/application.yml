@@ -1,0 +1,18 @@
+server:
+  port: ${GATEWAY_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+
+gateway:
+  services:
+    auth-url: ${AUTH_SERVICE_URL:http://localhost:8081}
+    course-url: ${COURSE_SERVICE_URL:http://localhost:8082}
+    notif-url: ${NOTIF_SERVICE_URL:http://localhost:8083}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

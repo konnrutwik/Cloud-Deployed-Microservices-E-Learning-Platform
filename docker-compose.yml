@@ -1,0 +1,102 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: skillbridge-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-Rutwik@0909}
+    ports:
+      - "3306:3306"
+    volumes:
+      - skillbridge_mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-p${DB_PASSWORD:-Rutwik@0909}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build:
+      context: ./auth-service
+    container_name: skillbridge-auth
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      AUTH_SERVICE_PORT: 8081
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      AUTH_DB_NAME: skillbridge_auth
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-Rutwik@0909}
+      JWT_SECRET: ${JWT_SECRET:-SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
+    ports:
+      - "8081:8081"
+
+  course-service:
+    build:
+      context: ./course-service
+    container_name: skillbridge-course
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      COURSE_SERVICE_PORT: 8082
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      COURSE_DB_NAME: skillbridge_course
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-Rutwik@0909}
+      JWT_SECRET: ${JWT_SECRET:-SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
+    ports:
+      - "8082:8082"
+
+  notif-service:
+    build:
+      context: ./notif-service
+    container_name: skillbridge-notif
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      NOTIF_SERVICE_PORT: 8083
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      NOTIF_DB_NAME: skillbridge_notif
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-Rutwik@0909}
+      JWT_SECRET: ${JWT_SECRET:-SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
+    ports:
+      - "8083:8083"
+
+  api-gateway:
+    build:
+      context: ./api-gateway
+    container_name: skillbridge-gateway
+    restart: unless-stopped
+    depends_on:
+      - auth-service
+      - course-service
+      - notif-service
+    environment:
+      GATEWAY_PORT: 8080
+      AUTH_SERVICE_URL: http://auth-service:8081
+      COURSE_SERVICE_URL: http://course-service:8082
+      NOTIF_SERVICE_URL: http://notif-service:8083
+    ports:
+      - "8080:8080"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: skillbridge-frontend
+    restart: unless-stopped
+    depends_on:
+      - api-gateway
+    ports:
+      - "3000:80"
+volumes:
+  skillbridge_mysql_data:
