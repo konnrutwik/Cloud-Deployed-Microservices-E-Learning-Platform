@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.dto;
+package com.skillbridge.course.dto;
 
 import com.skillbridge.course.entity.CourseStatus;
 import java.time.Instant;

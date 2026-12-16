@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.service;
+package com.skillbridge.course.service;
 
 import com.skillbridge.course.client.NotificationClient;
 import com.skillbridge.course.dto.CourseResponse;

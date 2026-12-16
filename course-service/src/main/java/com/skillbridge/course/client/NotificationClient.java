@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.client;
+package com.skillbridge.course.client;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

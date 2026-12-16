@@ -1,4 +1,4 @@
-﻿package com.skillbridge.auth.controller;
+package com.skillbridge.auth.controller;
 
 import com.skillbridge.auth.dto.RegisterRequest;
 import com.skillbridge.auth.dto.UserResponse;

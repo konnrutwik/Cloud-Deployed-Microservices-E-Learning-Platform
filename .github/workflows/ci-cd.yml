@@ -1,4 +1,4 @@
-﻿name: SkillBridge Microservices CI/CD
+name: SkillBridge Microservices CI/CD
 
 on:
   push:

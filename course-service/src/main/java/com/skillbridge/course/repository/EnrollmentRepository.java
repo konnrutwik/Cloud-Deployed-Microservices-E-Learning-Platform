@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.repository;
+package com.skillbridge.course.repository;
 
 import com.skillbridge.course.entity.Enrollment;
 import org.springframework.data.jpa.repository.JpaRepository;

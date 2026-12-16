@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.controller;
+package com.skillbridge.course.controller;
 
 import com.skillbridge.course.dto.CourseResponse;
 import com.skillbridge.course.dto.CreateCourseRequest;

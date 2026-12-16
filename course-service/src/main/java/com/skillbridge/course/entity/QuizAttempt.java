@@ -1,4 +1,4 @@
-﻿package com.skillbridge.course.entity;
+package com.skillbridge.course.entity;
 
 import jakarta.persistence.*;
 import java.time.Instant;
