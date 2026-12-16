@@ -117,6 +117,26 @@ public class AuthService {
         return toUserResponse(user);
     }
 
+    @Transactional
+    public UserResponse updateCurrentUserProfile(String email, String fullName, String phone, String bio) {
+        User user = userRepository.findByEmail(email.toLowerCase().trim())
+            .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            user.setFullName(fullName.trim());
+        }
+
+        UserProfile profile = user.getProfile();
+        if (profile == null) {
+            profile = new UserProfile();
+            user.attachProfile(profile);
+        }
+        profile.setPhone(phone != null ? phone.trim() : null);
+        profile.setBio(bio != null ? bio.trim() : null);
+
+        return toUserResponse(userRepository.save(user));
+    }
+
     @Transactional(readOnly = true)
     public List<UserResponse> getAllUsers() {
         return userRepository.findAll().stream()

@@ -28,6 +28,21 @@ public class UserController {
         return ResponseEntity.ok(authService.getCurrentUser(authentication.getName()));
     }
 
+    @PatchMapping("/me")
+    public ResponseEntity<UserResponse> updateCurrentUser(
+        @RequestBody Map<String, String> payload,
+        Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+            authService.updateCurrentUserProfile(
+                authentication.getName(),
+                payload.get("fullName"),
+                payload.get("phone"),
+                payload.get("bio")
+            )
+        );
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'REVIEWER')")
     public ResponseEntity<List<UserResponse>> getAllUsers() {

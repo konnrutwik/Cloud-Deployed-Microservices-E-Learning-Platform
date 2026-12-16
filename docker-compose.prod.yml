@@ -1,0 +1,26 @@
+﻿services:
+  mysql:
+    restart: always
+
+  api-gateway:
+    restart: always
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+
+  auth-service:
+    restart: always
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+
+  course-service:
+    restart: always
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+
+  notif-service:
+    restart: always
+    environment:
+      JAVA_TOOL_OPTIONS: "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+
+  frontend:
+    restart: always

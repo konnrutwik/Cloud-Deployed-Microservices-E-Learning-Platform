@@ -18,8 +18,12 @@ spring:
 jwt:
   secret: ${JWT_SECRET:SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
 
+notif:
+  service:
+    url: ${NOTIF_SERVICE_URL:http://localhost:8083}
+
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics

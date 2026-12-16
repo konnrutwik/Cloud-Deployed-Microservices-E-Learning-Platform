@@ -1,4 +1,4 @@
-services:
+﻿services:
   mysql:
     image: mysql:8.0
     container_name: skillbridge-mysql
@@ -50,6 +50,7 @@ services:
       DB_USERNAME: root
       DB_PASSWORD: ${DB_PASSWORD:-Rutwik@0909}
       JWT_SECRET: ${JWT_SECRET:-SkillBridgeDefaultDevSecretKeyMustBeAtLeast32CharactersLong!}
+      NOTIF_SERVICE_URL: http://notif-service:8083
     ports:
       - "8082:8082"
 
@@ -98,5 +99,6 @@ services:
       - api-gateway
     ports:
       - "3000:80"
+
 volumes:
   skillbridge_mysql_data:

@@ -965,17 +965,60 @@ function renderProfile() {
   if (!currentUser) {
     card.innerHTML = `
       <h3>Guest Session</h3>
-      <p style="color:var(--text-muted);margin:0.5rem 0 1rem;">Sign in as a Student or Educator to view your profile.</p>
+      <p style="color:var(--text-muted);margin:0.5rem 0 1rem;">Sign in as a Student or Educator to view and edit your profile.</p>
       <button class="btn btn-primary" onclick="openAuthModal('login')">Sign In Now</button>`;
     return;
   }
+  const roles = getCleanRoles().join(", ") || "STUDENT";
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+      <div>
+        <h3>${currentUser.fullName || "SkillBridge Member"}</h3>
+        <span style="font-size:0.84rem;color:var(--text-muted);">${currentUser.email} &bull; Role: <strong>${roles}</strong></span>
+      </div>
+      <button class="btn btn-outline" onclick="logout()">Sign Out</button>
+    </div>
+    <form onsubmit="handleUpdateProfile(event)">
+      <div class="form-2col">
+        <div>
+          <label>Full Name</label>
+          <input id="profFullName" type="text" value="${currentUser.fullName || ""}" required />
+        </div>
+        <div>
+          <label>Phone Number</label>
+          <input id="profPhone" type="text" value="${currentUser.phone || ""}" placeholder="+91 98765 43210" />
+        </div>
+      </div>
+      <label>Bio / Engineering Focus</label>
+      <textarea id="profBio" rows="2" placeholder="Tell instructors or peers about your learning goals...">${currentUser.bio || ""}</textarea>
+      <button type="submit" class="btn btn-primary">Save Profile Changes</button>
+    </form>`;
+}
+
+async function handleUpdateProfile(e) {
+  e.preventDefault();
+  try {
+    currentUser = await apiFetch("/api/users/me", {
+      method: "PATCH",
+      body: JSON.stringify({
+        fullName: document.getElementById("profFullName").value,
+        phone: document.getElementById("profPhone").value,
+        bio: document.getElementById("profBio").value
+      })
+    });
+    updateUI();
+    notify("Profile updated in database!", "ok");
+  } catch (err) {
+    notify("Could not update profile: " + err.message, "error");
+  }
+}
   const roles = getCleanRoles().join(", ") || "STUDENT";
   card.innerHTML = `
     <h3 style="margin-bottom:0.75rem;">${currentUser.fullName || "SkillBridge Member"}</h3>
     <p style="color:var(--text-muted);margin-bottom:0.35rem;"><strong>Email:</strong> ${currentUser.email}</p>
     <p style="color:var(--text-muted);margin-bottom:1rem;"><strong>Assigned Roles:</strong> ${roles}</p>
     <button class="btn btn-outline" onclick="logout()">Sign Out</button>`;
-}
+
 
 document.getElementById("globalSearch").addEventListener("input", () => {
   if (activeView !== "explore") navigate("explore");
