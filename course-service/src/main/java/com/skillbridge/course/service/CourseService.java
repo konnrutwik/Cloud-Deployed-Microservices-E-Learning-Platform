@@ -242,8 +242,8 @@ public class CourseService {
         long totalEnrollments = enrollmentRepository.count();
         long totalDoubts = doubtRepository.count();
 
-        List<Map<String, Object>> courseRosters = new ArrayList<>();
-            List<Map<String, Object>> students = new ArrayList<>();
+        List<Map<String, Object>> courseRosters = allCourses.stream().map(c -> {
+            List<Map<String, Object>> students = enrollmentRepository.findByCourseIdOrderByEnrolledAtDesc(c.getId())
                 .stream()
                 .map(e -> {
                     Map<String, Object> row = new LinkedHashMap<>();
