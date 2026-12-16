@@ -100,7 +100,7 @@ public class CourseController {
 
     @PostMapping("/modules/{moduleId}/toggle-complete")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity> toggleModuleComplete(
+    public ResponseEntity<Map<String, Object>> toggleModuleComplete(
         @PathVariable Long moduleId,
         Authentication authentication
     ) {
@@ -108,7 +108,7 @@ public class CourseController {
     }
 
     @GetMapping("/quizzes")
-    public ResponseEntity>>> getQuizzes() {
+    public ResponseEntity<Map<String, List<Map<String, Object>>>> getQuizzes() {
         return ResponseEntity.ok(courseService.getAllQuizzesGrouped());
     }
 
@@ -127,13 +127,13 @@ public class CourseController {
 
     @GetMapping("/quizzes/my-stats")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity> myQuizStats(Authentication authentication) {
+    public ResponseEntity<Map<String, Object>> myQuizStats(Authentication authentication) {
         return ResponseEntity.ok(courseService.getMyQuizStats(authentication.getName()));
     }
 
     @GetMapping("/{courseId}/certificate")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity> getCertificate(
+    public ResponseEntity<Map<String, Object>> getCertificate(
         @PathVariable Long courseId,
         Authentication authentication
     ) {
@@ -146,7 +146,7 @@ public class CourseController {
 
     @GetMapping("/admin/overview")
     @PreAuthorize("hasAnyRole('ADMIN', 'REVIEWER')")
-    public ResponseEntity> getAdminOverview() {
+    public ResponseEntity<Map<String, Object>> getAdminOverview() {
         return ResponseEntity.ok(courseService.getAdminOverview());
     }
 

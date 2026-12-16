@@ -174,8 +174,8 @@ public class CourseService {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, List>> getAllQuizzesGrouped() {
-        Map<String, List>> grouped = new LinkedHashMap<>();
+    public Map<String, List<Map<String, Object>>> getAllQuizzesGrouped() {
+        Map<String, List<Map<String, Object>>> grouped = new LinkedHashMap<>();
         for (QuizQuestion q : quizQuestionRepository.findAllByOrderByIdAsc()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", q.getId());
