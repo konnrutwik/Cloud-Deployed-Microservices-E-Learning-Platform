@@ -32,4 +32,9 @@ public class CourseModule {
     public void setOrderIndex(int orderIndex) { this.orderIndex = orderIndex; }
     public String getSummary() { return summary; }
     public void setSummary(String summary) { this.summary = summary; }
+    @Column(length = 500)
+    private String videoUrl;
+
+    public String getVideoUrl() { return videoUrl; }
+    public void setVideoUrl(String videoUrl) { this.videoUrl = videoUrl; }
 }
