@@ -3,88 +3,329 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SkillBridge — Microservices E-Learning Platform</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>SkillBridge Academy — Complete E-Learning Platform</title>
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
-  <header>
-    <div class="brand">SkillBridge E-Learning</div>
-    <div class="user-bar">
-      <span id="gatewayStatus" class="badge">Gateway: Checking...</span>
-      <span id="userLabel">Not signed in</span>
-      <button id="logoutBtn" class="secondary hidden" onclick="logout()">Logout</button>
-    </div>
-  </header>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar -->
+    <aside class="sidebar">
+      <div>
+        <a href="#/explore" class="brand" onclick="navigate('explore')">
+          <div class="brand-icon">SB</div>
+          <div>
+            <span>SkillBridge</span>
+            <span class="brand-sub">Learning Platform</span>
+          </div>
+        </a>
 
-  <main>
-    <div id="banner" class="status-banner">Welcome to SkillBridge. Sign in or register to enroll in courses and view notifications.</div>
+        <nav class="nav-menu">
+          <div class="nav-label">Learn</div>
+          <button id="nav-explore" class="nav-link active" onclick="navigate('explore')">
+            <span>&#127891; Explore Batches</span>
+          </button>
+          <button id="nav-my-learning" class="nav-link" onclick="navigate('my-learning')">
+            <span>&#128218; My Learning</span>
+            <span id="badgeEnrolled" class="nav-badge">0</span>
+          </button>
+          <button id="nav-classroom" class="nav-link" onclick="navigate('classroom')">
+            <span>&#9654; Classroom Player</span>
+          </button>
+          <button id="nav-practice" class="nav-link" onclick="navigate('practice')">
+            <span>&#9997; Practice &amp; Quizzes</span>
+          </button>
 
-    <section id="authSection" class="grid-2">
-      <div class="panel">
-        <h2>Sign In</h2>
-        <form onsubmit="handleLogin(event)">
-          <label>Email</label>
-          <input id="loginEmail" type="email" value="riya.student@example.com" required />
-          <label>Password</label>
-          <input id="loginPassword" type="password" value="Password@123" required />
-          <button type="submit">Login</button>
-        </form>
+          <div class="nav-label">Workspace</div>
+          <button id="nav-notifications" class="nav-link" onclick="navigate('notifications')">
+            <span>&#128276; Notifications</span>
+            <span id="badgeNotifs" class="nav-badge">0</span>
+          </button>
+          <button id="nav-studio" class="nav-link hidden" onclick="navigate('studio')">
+            <span>&#128736; Educator Studio</span>
+          </button>
+          <button id="nav-profile" class="nav-link" onclick="navigate('profile')">
+            <span>&#128100; Account &amp; Profile</span>
+          </button>
+        </nav>
       </div>
 
-      <div class="panel">
-        <h2>Create Account</h2>
-        <form onsubmit="handleRegister(event)">
-          <label>Full Name</label>
-          <input id="regName" type="text" placeholder="Aarav Sharma" required />
-          <label>Email</label>
-          <input id="regEmail" type="email" placeholder="aarav@example.com" required />
-          <label>Password</label>
-          <input id="regPassword" type="password" value="Password@123" required />
-          <label>Role</label>
-          <select id="regRole">
-            <option value="STUDENT">STUDENT</option>
-            <option value="REVIEWER">REVIEWER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-          <button type="submit">Register</button>
-        </form>
+      <div class="sidebar-footer">
+        <span id="gatewayStatus" class="status-pill">
+          <span class="status-dot"></span>
+          <span id="gatewayText">Checking API...</span>
+        </span>
+        <button id="sidebarSignInBtn" class="btn btn-primary" onclick="openAuthModal('login')">Sign In / Join</button>
+        <button id="sidebarLogoutBtn" class="btn btn-outline hidden" onclick="logout()">Sign Out</button>
       </div>
-    </section>
+    </aside>
 
-    <section id="createCoursePanel" class="panel hidden">
-      <h2>Publish a Course (Admin / Reviewer)</h2>
-      <form onsubmit="handleCreateCourse(event)" class="grid-2">
-        <div>
-          <label>Course Title</label>
-          <input id="courseTitle" type="text" placeholder="Cloud-Native Java 21 & Spring Boot" required />
-          <label>Category</label>
-          <input id="courseCategory" type="text" value="Backend Engineering" required />
+    <!-- Right Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="search-box">
+          <span>&#128269;</span>
+          <input id="globalSearch" type="text" placeholder="Search courses, modules, or skills..." oninput="handleSearchInput()" />
         </div>
-        <div>
-          <label>Description</label>
-          <textarea id="courseDesc" rows="4" placeholder="Hands-on microservices architecture with Docker and MySQL." required></textarea>
-          <button type="submit">Create Course</button>
+
+        <div class="topbar-right">
+          <button id="topJoinBtn" class="btn btn-soft" onclick="openAuthModal('register')">Create Free Account</button>
+          <span id="userChip" class="user-chip hidden"></span>
+        </div>
+      </header>
+
+      <main class="view-container">
+        <!-- VIEW 1: EXPLORE CATALOG -->
+        <section id="view-explore">
+          <div class="hero-banner">
+            <div>
+              <span class="hero-tag">Structured Live &amp; Self-Paced Batches</span>
+              <h1>Upgrade Your Engineering Career with SkillBridge</h1>
+              <p>Learn Java 21, Spring Boot Microservices, Docker, and System Design with structured modules, interactive quizzes, and instant enrollment tracking.</p>
+              <div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
+                <button class="btn" style="background:#fffdf9;color:#c2410c;" onclick="navigate('my-learning')">Go to My Learning</button>
+                <button class="btn" style="background:rgba(255,253,249,0.16);color:#fffdf9;border-color:rgba(255,253,249,0.4);" onclick="navigate('practice')">Take Skill Quiz</button>
+              </div>
+            </div>
+            <div class="hero-metrics">
+              <div class="metric">
+                <strong id="heroCourses">0</strong>
+                <span>Active Courses</span>
+              </div>
+              <div class="metric">
+                <strong id="heroEnrolled">0</strong>
+                <span>Enrolled Tracks</span>
+              </div>
+              <div class="metric">
+                <strong>4 Core</strong>
+                <span>Microservices Online</span>
+              </div>
+              <div class="metric">
+                <strong>100%</strong>
+                <span>Hands-On Labs</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-head">
+            <div>
+              <h2>Explore Course Catalog</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Enroll in a batch or open the Classroom Player to preview modules and lessons.</p>
+            </div>
+            <button class="btn btn-outline" onclick="loadCourses()">Refresh Catalog</button>
+          </div>
+
+          <div class="filter-row">
+            <div id="categoryFilters" class="pill-group"></div>
+            <div id="levelFilters" class="pill-group">
+              <button class="pill active" onclick="setLevel('ALL', this)">All Levels</button>
+              <button class="pill" onclick="setLevel('BEGINNER', this)">Beginner</button>
+              <button class="pill" onclick="setLevel('INTERMEDIATE', this)">Intermediate</button>
+              <button class="pill" onclick="setLevel('ADVANCED', this)">Advanced</button>
+            </div>
+          </div>
+
+          <div id="coursesList" class="course-grid"></div>
+        </section>
+
+        <!-- VIEW 2: MY LEARNING DASHBOARD -->
+        <section id="view-my-learning" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2>My Learning Dashboard</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Track your enrolled courses, lesson completion progress, and resume study sessions.</p>
+            </div>
+            <button class="btn btn-primary" onclick="navigate('explore')">+ Browse More Courses</button>
+          </div>
+
+          <div class="stats-row">
+            <div class="stat-card"><span>Enrolled Courses</span><strong id="mlEnrolledCount">0</strong></div>
+            <div class="stat-card"><span>Lessons Completed</span><strong id="mlLessonsDone">0</strong></div>
+            <div class="stat-card"><span>Practice Score Avg</span><strong id="mlQuizAvg">--</strong></div>
+            <div class="stat-card"><span>Learning Status</span><strong style="font-size:1.2rem;margin-top:0.45rem;">Active Batch</strong></div>
+          </div>
+
+          <div id="myLearningList" class="course-grid"></div>
+        </section>
+
+        <!-- VIEW 3: CLASSROOM PLAYER -->
+        <section id="view-classroom" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2 id="classCourseTitle">Classroom Player</h2>
+              <p id="classCourseMeta" style="color:var(--text-muted);font-size:0.88rem;">Select a course from Explore or My Learning to start a lesson.</p>
+            </div>
+            <div style="display:flex;gap:0.6rem;">
+              <select id="classroomCourseSelect" style="margin-bottom:0;min-width:240px;" onchange="selectClassroomCourse(this.value)"></select>
+              <button class="btn btn-outline" onclick="navigate('explore')">Back to Catalog</button>
+            </div>
+          </div>
+
+          <div class="classroom-grid">
+            <div>
+              <div class="video-stage">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <span id="lessonModuleTag" class="chip-dark">MODULE 1</span>
+                  <span id="lessonDurationTag" class="chip-dark">25 MINS • HD LECTURE</span>
+                </div>
+                <div style="margin:1.5rem 0;">
+                  <div class="play-badge">&#9654;</div>
+                  <h3 id="lessonActiveTitle" style="font-size:1.35rem;margin-top:1rem;">Select a lesson to begin</h3>
+                  <p id="lessonActiveSummary" style="color:#fed7aa;font-size:0.9rem;margin-top:0.35rem;">Interactive architecture walkthrough, code lab, and checkpoint notes.</p>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:0.75rem;">
+                  <button id="markCompleteBtn" class="btn btn-primary" onclick="toggleLessonComplete()">Mark Lesson Complete</button>
+                  <button class="btn" style="background:rgba(255,253,249,0.16);color:#fffdf9;" onclick="nextLesson()">Next Lesson &rarr;</button>
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <h3 style="margin-bottom:0.5rem;">Key Lecture Notes &amp; Architecture Takeaways</h3>
+                <p id="lessonNotesBody" style="color:var(--text-muted);font-size:0.92rem;line-height:1.65;"></p>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+                <h3>Course Syllabus</h3>
+                <strong id="classProgressPct" style="color:var(--primary);font-size:0.88rem;">0%</strong>
+              </div>
+              <div class="progress-track"><div id="classProgressFill" class="progress-fill" style="width:0%;"></div></div>
+              <div id="lessonList" style="margin-top:1rem;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: PRACTICE & QUIZZES -->
+        <section id="view-practice" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2>Practice &amp; Skill Assessments</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Test your understanding across Spring Boot, Microservices, Docker, and Security.</p>
+            </div>
+            <div id="quizTopicPills" class="pill-group"></div>
+          </div>
+
+          <div class="panel-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+              <strong id="quizHeaderTitle" style="font-size:1.05rem;">Java 21 &amp; Spring Boot Assessment</strong>
+              <span id="quizScoreBadge" class="user-chip">Score: 0 / 0</span>
+            </div>
+            <div id="quizBody"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: NOTIFICATIONS CENTER -->
+        <section id="view-notifications" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2>Notifications &amp; Batch Alerts</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Synced with SkillBridge Notification Service (`notif-service`).</p>
+            </div>
+            <button class="btn btn-outline" onclick="loadNotifications()">Refresh Inbox</button>
+          </div>
+
+          <div class="panel-card" id="notifContainer">
+            <p style="color:var(--text-muted);">Sign in to view your personalized enrollment and batch alerts.</p>
+          </div>
+        </section>
+
+        <!-- VIEW 6: EDUCATOR / ADMIN STUDIO -->
+        <section id="view-studio" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2>Educator &amp; Admin Studio</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Publish new courses and modules to the live SkillBridge catalog.</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3 style="margin-bottom:1rem;">Publish a New Course</h3>
+            <form onsubmit="handleCreateCourse(event)">
+              <div class="form-2col">
+                <div>
+                  <label>Course Title</label>
+                  <input id="courseTitle" type="text" placeholder="e.g., Kubernetes & Cloud Deployment Mastery" required />
+                </div>
+                <div>
+                  <label>Category</label>
+                  <input id="courseCategory" type="text" value="Cloud & DevOps" required />
+                </div>
+                <div>
+                  <label>Difficulty Level (Required)</label>
+                  <select id="courseLevel" required>
+                    <option value="BEGINNER">BEGINNER</option>
+                    <option value="INTERMEDIATE" selected>INTERMEDIATE</option>
+                    <option value="ADVANCED">ADVANCED</option>
+                  </select>
+                </div>
+              </div>
+              <label>Course Description &amp; Outcomes</label>
+              <textarea id="courseDesc" rows="3" placeholder="Describe modules, real-world architecture labs, and outcomes..." required></textarea>
+              <button type="submit" class="btn btn-primary">Publish Course</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 7: ACCOUNT & PROFILE -->
+        <section id="view-profile" class="hidden">
+          <div class="section-head">
+            <div>
+              <h2>Learner Account &amp; Profile</h2>
+              <p style="color:var(--text-muted);font-size:0.88rem;">Manage your SkillBridge session, role permissions, and quick demo logins.</p>
+            </div>
+          </div>
+
+          <div class="panel-card" id="profileDetailsCard"></div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAuthModal()">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <strong style="font-size:1.15rem;">SkillBridge Account</strong>
+        <button class="btn btn-ghost" onclick="closeAuthModal()">&#10005;</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button id="tabLogin" class="modal-tab active" onclick="switchAuthTab('login')">Sign In</button>
+        <button id="tabRegister" class="modal-tab" onclick="switchAuthTab('register')">Create Account</button>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <label>Email Address</label>
+        <input id="loginEmail" type="email" value="riya.student@example.com" required />
+        <label>Password</label>
+        <input id="loginPassword" type="password" value="Password@123" required />
+        <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+        <div style="margin-top:0.85rem;padding-top:0.75rem;border-top:1px solid var(--border);font-size:0.78rem;color:var(--text-muted);">
+          Quick Demo: <a href="#" style="color:var(--primary);font-weight:700;" onclick="fillDemo('riya.student@example.com');return false;">Student</a> •
+          <a href="#" style="color:var(--primary);font-weight:700;" onclick="fillDemo('admin@skillbridge.io');return false;">Admin / Educator</a>
         </div>
       </form>
-    </section>
 
-    <section class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
-        <h2>Course Catalog</h2>
-        <button class="secondary" onclick="loadCourses()">Refresh</button>
-      </div>
-      <div id="coursesList" class="card-list"></div>
-    </section>
+      <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+        <label>Full Name</label>
+        <input id="regName" type="text" placeholder="Aarav Sharma" required />
+        <label>Email Address</label>
+        <input id="regEmail" type="email" placeholder="aarav@example.com" required />
+        <label>Password</label>
+        <input id="regPassword" type="password" value="Password@123" required />
+        <label>Role</label>
+        <select id="regRole">
+          <option value="STUDENT">Student</option>
+          <option value="REVIEWER">Educator / Reviewer</option>
+          <option value="ADMIN">Admin</option>
+        </select>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Free Account</button>
+      </form>
+    </div>
+  </div>
 
-    <section id="notifPanel" class="panel hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
-        <h2>My Notifications</h2>
-        <button class="secondary" onclick="loadNotifications()">Refresh</button>
-      </div>
-      <div id="notifList" class="card-list"></div>
-    </section>
-  </main>
+  <div id="toast" class="toast hidden"></div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>
