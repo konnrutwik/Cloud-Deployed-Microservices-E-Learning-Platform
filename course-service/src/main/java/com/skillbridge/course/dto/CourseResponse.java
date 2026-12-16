@@ -1,4 +1,4 @@
-package com.skillbridge.course.dto;
+﻿package com.skillbridge.course.dto;
 
 import com.skillbridge.course.entity.CourseStatus;
 import java.time.Instant;
@@ -18,6 +18,7 @@ public record CourseResponse(
         Long id,
         String title,
         int orderIndex,
-        String summary
+        String summary,
+        String videoUrl
     ) {}
 }

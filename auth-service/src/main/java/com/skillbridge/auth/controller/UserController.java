@@ -1,4 +1,4 @@
-package com.skillbridge.auth.controller;
+﻿package com.skillbridge.auth.controller;
 
 import com.skillbridge.auth.dto.RegisterRequest;
 import com.skillbridge.auth.dto.UserResponse;
@@ -11,6 +11,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/users")
@@ -38,5 +39,20 @@ public class UserController {
     public ResponseEntity<UserResponse> createReviewer(@Valid @RequestBody RegisterRequest request) {
         UserResponse created = authService.createReviewer(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
+    }
+
+    @PatchMapping("/{id}/role")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> updateUserRole(
+        @PathVariable Long id,
+        @RequestBody Map<String, String> payload
+    ) {
+        return ResponseEntity.ok(authService.updateUserRole(id, payload.getOrDefault("role", "STUDENT")));
+    }
+
+    @PatchMapping("/{id}/toggle-active")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<UserResponse> toggleUserActive(@PathVariable Long id) {
+        return ResponseEntity.ok(authService.toggleUserActive(id));
     }
 }

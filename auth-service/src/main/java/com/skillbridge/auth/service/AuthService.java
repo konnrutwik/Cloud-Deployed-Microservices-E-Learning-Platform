@@ -1,5 +1,6 @@
-package com.skillbridge.auth.service;
+﻿package com.skillbridge.auth.service;
 
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -72,7 +73,7 @@ public class AuthService {
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setActive(true);
-        user.setRoles(Set.of(role));
+        user.setRoles(new HashSet<>(Set.of(role)));
 
         UserProfile profile = new UserProfile();
         profile.setPhone(request.phone());
@@ -121,6 +122,26 @@ public class AuthService {
         return userRepository.findAll().stream()
             .map(this::toUserResponse)
             .toList();
+    }
+
+    @Transactional
+    public UserResponse updateUserRole(Long userId, String roleInput) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        String enumName = roleInput.startsWith("ROLE_") ? roleInput.toUpperCase() : "ROLE_" + roleInput.toUpperCase();
+        RoleName targetRole = RoleName.valueOf(enumName);
+        Role role = roleRepository.findByName(targetRole)
+            .orElseThrow(() -> new ResourceNotFoundException("Role not found: " + targetRole));
+        user.setRoles(new HashSet<>(Set.of(role)));
+        return toUserResponse(userRepository.save(user));
+    }
+
+    @Transactional
+    public UserResponse toggleUserActive(Long userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
+        user.setActive(!user.isActive());
+        return toUserResponse(userRepository.save(user));
     }
 
     private UserResponse toUserResponse(User user) {

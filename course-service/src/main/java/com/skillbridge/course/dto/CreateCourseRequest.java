@@ -1,4 +1,4 @@
-package com.skillbridge.course.dto;
+﻿package com.skillbridge.course.dto;
 
 import com.skillbridge.course.entity.CourseStatus;
 import jakarta.validation.constraints.NotBlank;
@@ -27,6 +27,8 @@ public record CreateCourseRequest(
         String title,
         int orderIndex,
         @Size(max = 1000)
-        String summary
+        String summary,
+        @Size(max = 500)
+        String videoUrl
     ) {}
 }

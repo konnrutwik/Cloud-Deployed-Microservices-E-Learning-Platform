@@ -6,44 +6,15 @@ let activeView = "explore";
 let activeCategory = "All";
 let activeLevel = "ALL";
 let enrolledIds = new Set();
-let completedLessons = new Set(JSON.parse(localStorage.getItem("sb_lessons_done") || "[]"));
+let completedModuleIds = new Set();
 let activeCourseId = null;
 let activeLessonIndex = 0;
-let toastTimer = null;
-
-const QUIZ_BANK = {
-  "Spring Boot & Java 21": [
-    {
-      q: "Which annotation executes a method automatically right before a JPA entity is inserted into MySQL?",
-      options: ["@PrePersist", "@PostLoad", "@Transient", "@Scheduled"],
-      answer: 0,
-      exp: "@PrePersist runs right before EntityManager.persist(), making it ideal for setting createdAt / enrolledAt timestamps."
-    },
-    {
-      q: "In SkillBridge's microservices setup, which component routes and secures incoming API traffic?",
-      options: ["MySQL 8", "API Gateway (port 8080)", "Nginx static cache", "Hibernate L2 cache"],
-      answer: 1,
-      exp: "The API Gateway routes /api/auth/**, /api/courses/**, and /api/notifications/** to downstream services."
-    }
-  ],
-  "Docker & Cloud Architecture": [
-    {
-      q: "Why does SkillBridge use three separate schemas (skillbridge_auth, skillbridge_course, skillbridge_notif)?",
-      options: ["To avoid SQL indexes", "Database-per-service isolation and loose coupling", "Because MySQL limits tables per DB", "To disable foreign keys"],
-      answer: 1,
-      exp: "Isolating schemas per microservice prevents tight schema coupling and lets services scale independently."
-    },
-    {
-      q: "How does the Nginx frontend container avoid browser CORS errors when calling microservices?",
-      options: ["By disabling HTTPS", "By reverse-proxying /api/ directly to api-gateway:8080", "By running Java inside Nginx", "By using JSONP"],
-      answer: 1,
-      exp: "Same-origin reverse proxying in Nginx forwards /api/ traffic internally across the Docker network."
-    }
-  ]
-};
-
-let activeQuizTopic = Object.keys(QUIZ_BANK)[0];
+let adminOverview = null;
+let adminUsersList = [];
+let quizBank = {};
+let activeQuizTopic = "";
 let quizAnswers = {};
+let toastTimer = null;
 
 function notify(msg, type = "ok") {
   const el = document.getElementById("toast");
@@ -53,9 +24,17 @@ function notify(msg, type = "ok") {
   toastTimer = setTimeout(() => el.classList.add("hidden"), 4000);
 }
 
+function isStaffUser() {
+  const roles = getCleanRoles();
+  return roles.includes("ADMIN") || roles.includes("REVIEWER");
+}
+
 function navigate(view) {
+  if (view === "my-learning" && isStaffUser()) {
+    view = "admin";
+  }
   activeView = view;
-  const views = ["explore", "my-learning", "classroom", "practice", "notifications", "studio", "profile"];
+  const views = ["explore", "my-learning", "admin", "classroom", "practice", "notifications", "studio", "profile"];
   views.forEach(v => {
     const sec = document.getElementById(`view-${v}`);
     const btn = document.getElementById(`nav-${v}`);
@@ -64,8 +43,9 @@ function navigate(view) {
   });
   window.location.hash = `#/${view}`;
   if (view === "my-learning") renderMyLearning();
+  if (view === "admin") loadAdminOverview();
   if (view === "classroom") renderClassroom();
-  if (view === "practice") renderQuiz();
+  if (view === "practice") loadQuizzes();
   if (view === "notifications") loadNotifications();
   if (view === "profile") renderProfile();
 }
@@ -154,6 +134,7 @@ async function handleLogin(e) {
     localStorage.setItem("sb_token", authToken);
     closeAuthModal();
     await syncSession();
+    if (isStaffUser()) navigate("admin");
     notify("Signed in to SkillBridge!", "ok");
   } catch (err) {
     notify("Login failed: " + err.message, "error");
@@ -164,8 +145,12 @@ function logout() {
   authToken = "";
   currentUser = null;
   enrolledIds.clear();
+  completedModuleIds.clear();
+  adminOverview = null;
+  adminUsersList = [];
   localStorage.removeItem("sb_token");
   updateUI();
+  navigate("explore");
   notify("Signed out.", "ok");
 }
 
@@ -176,7 +161,13 @@ async function syncSession() {
   }
   try {
     currentUser = await apiFetch("/api/users/me");
-    await loadMyEnrollments();
+    await loadMyProgress();
+    if (isStaffUser()) {
+      await loadAdminOverview();
+    } else {
+      await loadMyEnrollments();
+      await loadQuizStats();
+    }
     updateUI();
     await loadNotifications();
   } catch {
@@ -184,14 +175,31 @@ async function syncSession() {
   }
 }
 
-async function loadMyEnrollments() {
+async function loadMyProgress() {
   if (!authToken) return;
+  try {
+    const ids = await apiFetch("/api/courses/progress/me");
+    completedModuleIds = new Set((Array.isArray(ids) ? ids : []).map(Number));
+  } catch {}
+}
+
+async function loadQuizStats() {
+  if (!authToken) return;
+  try {
+    const stats = await apiFetch("/api/courses/quizzes/my-stats");
+    const avgEl = document.getElementById("mlQuizAvg");
+    const attEl = document.getElementById("mlQuizAttempts");
+    if (avgEl) avgEl.textContent = stats.attemptsCount > 0 ? `${stats.averagePct}%` : "--";
+    if (attEl) attEl.textContent = stats.attemptsCount || 0;
+  } catch {}
+}
+
+async function loadMyEnrollments() {
+  if (!authToken || isStaffUser()) return;
   try {
     const mine = await apiFetch("/api/courses/enrolled/me");
     enrolledIds = new Set((Array.isArray(mine) ? mine : []).map(c => c.id));
-  } catch {
-    // Non-student roles may receive 403 on /enrolled/me
-  }
+  } catch {}
 }
 
 function getCleanRoles() {
@@ -210,15 +218,26 @@ function updateUI() {
   document.getElementById("userChip").classList.toggle("hidden", !loggedIn);
 
   const roles = getCleanRoles();
-  const isStaff = roles.includes("ADMIN") || roles.includes("REVIEWER");
-  document.getElementById("nav-studio").classList.toggle("hidden", !isStaff);
+  const staff = isStaffUser();
+
+  document.getElementById("nav-studio").classList.toggle("hidden", !staff);
+  document.getElementById("nav-admin").classList.toggle("hidden", !staff);
+  document.getElementById("nav-my-learning").classList.toggle("hidden", staff);
 
   if (loggedIn) {
     const primaryRole = roles[0] || "STUDENT";
     document.getElementById("userChip").textContent = `${currentUser.fullName || currentUser.email} (${primaryRole})`;
   }
-  document.getElementById("badgeEnrolled").textContent = enrolledIds.size;
-  document.getElementById("heroEnrolled").textContent = enrolledIds.size;
+
+  if (staff && adminOverview) {
+    document.getElementById("badgeAdminStudents").textContent = adminOverview.totalEnrollments || 0;
+    document.getElementById("heroEnrolled").textContent = adminOverview.totalEnrollments || 0;
+    document.getElementById("heroEnrolledLabel").textContent = "Total Student Enrollments";
+  } else {
+    document.getElementById("badgeEnrolled").textContent = enrolledIds.size;
+    document.getElementById("heroEnrolled").textContent = enrolledIds.size;
+    document.getElementById("heroEnrolledLabel").textContent = "Enrolled Tracks";
+  }
 
   renderCourses();
   renderProfile();
@@ -264,6 +283,7 @@ function setLevel(lvl, btn) {
 function renderCourses() {
   const container = document.getElementById("coursesList");
   const query = (document.getElementById("globalSearch").value || "").toLowerCase().trim();
+  const staff = isStaffUser();
 
   const filtered = allCourses.filter(c => {
     const catVal = c.category || c.level;
@@ -283,18 +303,24 @@ function renderCourses() {
   container.innerHTML = filtered.map((c, idx) => {
     const isEnrolled = enrolledIds.has(c.id);
     const modCount = Array.isArray(c.modules) ? c.modules.length : 3;
-    const enrollBtn = isEnrolled
-      ? `<button class="btn btn-enrolled" onclick="openClassroom(${c.id})">&#10003; Enrolled</button>`
-      : `<button class="btn btn-primary" onclick="enrollCourse(${c.id})">Enroll Now</button>`;
+
+    let actionRight = "";
+    if (staff) {
+      actionRight = `<button class="btn btn-soft" onclick="navigate('admin')">Manage Roster</button>`;
+    } else if (isEnrolled) {
+      actionRight = `<button class="btn btn-enrolled" onclick="openClassroom(${c.id})">&#10003; Enrolled</button>`;
+    } else {
+      actionRight = `<button class="btn btn-primary" onclick="enrollCourse(${c.id})">Enroll Now</button>`;
+    }
 
     return `
       <article class="course-card">
         <div class="course-thumb thumb-${idx % 4}">
           <div class="thumb-top">
-            <span class="chip-dark">${modCount} MODULES</span>
+            <span class="chip-dark">${modCount} VIDEO MODULES</span>
             <span class="chip-dark">${c.level || "INTERMEDIATE"}</span>
           </div>
-          <span style="font-size:0.76rem;font-weight:700;">BATCH #${c.id} &bull; LIVE + RECORDED</span>
+          <span style="font-size:0.76rem;font-weight:700;">BATCH #${c.id} &bull; HD VIDEO + CERTIFICATE</span>
         </div>
         <div class="course-body">
           <div>
@@ -303,17 +329,185 @@ function renderCourses() {
           </div>
           <div class="course-actions">
             <button class="btn btn-outline" onclick="openClassroom(${c.id})">Open Classroom</button>
-            ${enrollBtn}
+            ${actionRight}
           </div>
         </div>
       </article>`;
   }).join("");
 }
 
+/* ADMIN USER DIRECTORY, ROLE PROMOTION & ROSTER MANAGEMENT */
+async function loadAdminOverview() {
+  if (!authToken || !isStaffUser()) return;
+  try {
+    const [overview, users] = await Promise.all([
+      apiFetch("/api/courses/admin/overview"),
+      apiFetch("/api/users").catch(() => [])
+    ]);
+    adminOverview = overview;
+    adminUsersList = Array.isArray(users) ? users : [];
+
+    document.getElementById("admTotalCourses").textContent = adminOverview.totalCourses || 0;
+    document.getElementById("admTotalEnrollments").textContent = adminOverview.totalEnrollments || 0;
+    document.getElementById("admTotalDoubts").textContent = adminOverview.totalDoubts || 0;
+    document.getElementById("badgeAdminStudents").textContent = adminOverview.totalEnrollments || 0;
+    document.getElementById("heroEnrolled").textContent = adminOverview.totalEnrollments || 0;
+
+    renderAdminUsers();
+    renderAdminRosters();
+  } catch (err) {
+    document.getElementById("adminRostersList").innerHTML =
+      `<div class="panel-card" style="color:var(--danger);">Could not load Admin overview: ${err.message}</div>`;
+  }
+}
+
+function renderAdminUsers() {
+  const card = document.getElementById("adminUsersCard");
+  if (!card) return;
+  if (!adminUsersList.length) {
+    card.innerHTML = `<p style="color:var(--text-muted);">No user records available.</p>`;
+    return;
+  }
+
+  const rows = adminUsersList.map(u => {
+    const role = (Array.isArray(u.roles) && u.roles[0] ? u.roles[0] : "ROLE_STUDENT").replace("ROLE_", "");
+    const statusBadge = u.active
+      ? `<span style="color:var(--success);font-weight:700;">Active</span>`
+      : `<span style="color:var(--danger);font-weight:700;">Suspended</span>`;
+    return `
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;padding:0.75rem;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:0.55rem;">
+        <div>
+          <strong style="font-size:0.94rem;">${u.fullName}</strong>
+          <span style="font-size:0.82rem;color:var(--text-muted);"> (${u.email})</span>
+          <div style="font-size:0.78rem;margin-top:0.2rem;">Role: <strong>${role}</strong> &bull; Status: ${statusBadge}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.5rem;">
+          <select onchange="adminChangeUserRole(${u.id}, this.value)" style="margin-bottom:0;padding:0.4rem 0.65rem;font-size:0.82rem;">
+            <option value="STUDENT" ${role === "STUDENT" ? "selected" : ""}>STUDENT</option>
+            <option value="REVIEWER" ${role === "REVIEWER" ? "selected" : ""}>REVIEWER</option>
+            <option value="ADMIN" ${role === "ADMIN" ? "selected" : ""}>ADMIN</option>
+          </select>
+          <button class="btn btn-outline" style="padding:0.4rem 0.75rem;font-size:0.8rem;" onclick="adminToggleUserStatus(${u.id})">
+            ${u.active ? "Suspend" : "Activate"}
+          </button>
+        </div>
+      </div>`;
+  }).join("");
+
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.85rem;">
+      <h3>Platform User Directory &amp; Role Control (${adminUsersList.length} Accounts)</h3>
+      <span class="user-chip">RBAC Authority</span>
+    </div>
+    ${rows}`;
+}
+
+async function adminChangeUserRole(userId, newRole) {
+  try {
+    await apiFetch(`/api/users/${userId}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role: newRole })
+    });
+    notify(`Updated user role to ${newRole}.`, "ok");
+    await loadAdminOverview();
+  } catch (err) {
+    notify("Role update failed (Admin only): " + err.message, "error");
+  }
+}
+
+async function adminToggleUserStatus(userId) {
+  try {
+    await apiFetch(`/api/users/${userId}/toggle-active`, { method: "PATCH" });
+    notify("Updated user account status.", "ok");
+    await loadAdminOverview();
+  } catch (err) {
+    notify("Status update failed: " + err.message, "error");
+  }
+}
+
+function renderAdminRosters() {
+  const container = document.getElementById("adminRostersList");
+  if (!container || !adminOverview) return;
+  const courses = adminOverview.courses || [];
+
+  if (!courses.length) {
+    container.innerHTML = `<div class="panel-card">No courses available yet.</div>`;
+    return;
+  }
+
+  container.innerHTML = courses.map(c => {
+    const students = c.students || [];
+    const studentRows = students.length
+      ? students.map(s => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:0.65rem 0.85rem;border-radius:9px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:0.5rem;">
+            <div>
+              <strong style="font-size:0.9rem;">${s.studentEmail}</strong>
+              <span style="display:block;font-size:0.76rem;color:var(--text-muted);">Enrolled: ${s.enrolledAt ? new Date(s.enrolledAt).toLocaleDateString() : "Active"}</span>
+            </div>
+            <button class="btn btn-outline" style="color:var(--danger);border-color:#fca5a5;padding:0.38rem 0.75rem;font-size:0.8rem;" onclick="adminRemoveStudent(${s.enrollmentId}, '${s.studentEmail}')">
+              Remove Student
+            </button>
+          </div>`).join("")
+      : `<p style="color:var(--text-muted);font-size:0.86rem;">No students enrolled in this batch yet.</p>`;
+
+    return `
+      <div class="panel-card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:1rem;padding-bottom:0.75rem;border-bottom:1px solid var(--border);">
+          <div>
+            <span class="user-chip" style="margin-bottom:0.35rem;">${c.level} &bull; ${c.enrolledCount} Enrolled</span>
+            <h3 style="font-size:1.1rem;margin-top:0.25rem;">${c.title}</h3>
+          </div>
+          <div style="display:flex;gap:0.5rem;">
+            <button class="btn btn-outline" onclick="openClassroom(${c.courseId})">Inspect Classroom</button>
+            <button class="btn btn-outline" style="color:var(--danger);border-color:#fca5a5;" onclick="adminDeleteCourse(${c.courseId}, '${c.title.replace(/'/g, "\\'")}')">Delete Batch</button>
+          </div>
+        </div>
+        <h4 style="font-size:0.84rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.65rem;">Enrolled Student Roster</h4>
+        ${studentRows}
+      </div>`;
+  }).join("");
+}
+
+async function adminRemoveStudent(enrollmentId, email) {
+  try {
+    await apiFetch(`/api/courses/admin/enrollments/${enrollmentId}`, { method: "DELETE" });
+    notify(`Removed ${email} from batch.`, "ok");
+    await loadAdminOverview();
+  } catch (err) {
+    notify("Failed to remove student: " + err.message, "error");
+  }
+}
+
+async function adminDeleteCourse(courseId, title) {
+  try {
+    await apiFetch(`/api/courses/${courseId}`, { method: "DELETE" });
+    notify(`Deleted batch "${title}".`, "ok");
+    await loadCourses();
+    await loadAdminOverview();
+  } catch (err) {
+    notify("Delete failed (Admin only): " + err.message, "error");
+  }
+}
+
+/* CLASSROOM, VIDEO, DB PROGRESS & CERTIFICATES */
 function openClassroom(courseId) {
   activeCourseId = courseId;
   activeLessonIndex = 0;
   navigate("classroom");
+}
+
+function toEmbedUrl(url) {
+  if (!url) return "";
+  const clean = url.trim();
+  if (clean.includes("youtube.com/watch?v=")) {
+    const id = clean.split("v=")[1].split("&")[0];
+    return `https://www.youtube.com/embed/${id}`;
+  }
+  if (clean.includes("youtu.be/")) {
+    const id = clean.split("youtu.be/")[1].split("?")[0];
+    return `https://www.youtube.com/embed/${id}`;
+  }
+  return clean;
 }
 
 function getCourseLessons(course) {
@@ -321,25 +515,16 @@ function getCourseLessons(course) {
     return [...course.modules]
       .sort((a, b) => (a.orderIndex || 0) - (b.orderIndex || 0))
       .map((m, idx) => ({
-        id: `${course.id}-mod-${m.id || idx + 1}`,
+        dbModuleId: Number(m.id),
         module: `MODULE ${m.orderIndex || idx + 1}`,
         title: m.title,
         duration: `${20 + idx * 8} mins`,
         summary: m.summary || "Hands-on architectural walkthrough and implementation lab.",
-        notes: `${m.summary || ""} — Covered inside ${course.title} (${course.level || "INTERMEDIATE"}).`
+        notes: `${m.summary || ""} — Covered inside ${course.title} (${course.level || "INTERMEDIATE"}).`,
+        videoUrl: m.videoUrl || ""
       }));
   }
-  const title = course ? course.title : "SkillBridge Track";
-  return [
-    {
-      id: `${course.id}-1`,
-      module: "MODULE 1 • FOUNDATIONS",
-      title: `Architecture & Setup for ${title}`,
-      duration: "22 mins",
-      summary: "Project scaffolding, domain boundaries, and configuration profiles.",
-      notes: `Core architecture walkthrough for ${title}.`
-    }
-  ];
+  return [];
 }
 
 function populateClassroomSelect() {
@@ -357,8 +542,9 @@ function renderClassroom() {
   activeCourseId = course.id;
 
   const lessons = getCourseLessons(course);
+  if (!lessons.length) return;
   const current = lessons[activeLessonIndex] || lessons[0];
-  const doneCount = lessons.filter(l => completedLessons.has(l.id)).length;
+  const doneCount = lessons.filter(l => completedModuleIds.has(l.dbModuleId)).length;
   const pct = Math.round((doneCount / lessons.length) * 100);
 
   document.getElementById("classCourseTitle").textContent = course.title;
@@ -369,33 +555,63 @@ function renderClassroom() {
   document.getElementById("lessonActiveSummary").textContent = current.summary;
   document.getElementById("lessonNotesBody").textContent = current.notes;
 
-  const isDone = completedLessons.has(current.id);
+  const embedUrl = toEmbedUrl(current.videoUrl);
+  const embedWrap = document.getElementById("videoEmbedWrap");
+  const placeholderWrap = document.getElementById("videoPlaceholderWrap");
+  const frame = document.getElementById("lessonVideoFrame");
+
+  if (embedUrl) {
+    embedWrap.classList.remove("hidden");
+    placeholderWrap.classList.add("hidden");
+    if (frame.src !== embedUrl) frame.src = embedUrl;
+  } else {
+    embedWrap.classList.add("hidden");
+    placeholderWrap.classList.remove("hidden");
+    frame.src = "";
+  }
+
+  const isDone = completedModuleIds.has(current.dbModuleId);
   document.getElementById("markCompleteBtn").textContent = isDone ? "Completed (Undo)" : "Mark Lesson Complete";
+  document.getElementById("claimCertClassroomBtn").classList.toggle("hidden", pct < 100);
   document.getElementById("classProgressPct").textContent = `${pct}% Complete`;
   document.getElementById("classProgressFill").style.width = `${pct}%`;
 
   document.getElementById("lessonList").innerHTML = lessons.map((l, idx) => {
-    const done = completedLessons.has(l.id);
+    const done = completedModuleIds.has(l.dbModuleId);
     return `
       <div class="lesson-item ${idx === activeLessonIndex ? "active" : ""}" onclick="activeLessonIndex=${idx};renderClassroom()">
         <div>
           <div style="font-size:0.72rem;font-weight:700;color:var(--primary);">${l.module}</div>
           <div style="font-size:0.88rem;font-weight:700;">${idx + 1}. ${l.title}</div>
-          <div style="font-size:0.76rem;color:var(--text-muted);">${l.duration}</div>
+          <div style="font-size:0.76rem;color:var(--text-muted);">${l.duration}${l.videoUrl ? " • Video" : ""}</div>
         </div>
         <span style="font-weight:800;color:${done ? "var(--success)" : "var(--text-muted)"};">${done ? "DONE" : "PLAY"}</span>
       </div>`;
   }).join("");
+
+  loadModuleDoubts(current.dbModuleId);
 }
 
-function toggleLessonComplete() {
+async function toggleLessonComplete() {
+  if (!authToken) {
+    openAuthModal("login");
+    notify("Sign in to save lesson progress.", "ok");
+    return;
+  }
   const course = allCourses.find(c => c.id === activeCourseId) || allCourses[0];
   if (!course) return;
   const lesson = getCourseLessons(course)[activeLessonIndex];
-  if (completedLessons.has(lesson.id)) completedLessons.delete(lesson.id);
-  else completedLessons.add(lesson.id);
-  localStorage.setItem("sb_lessons_done", JSON.stringify([...completedLessons]));
-  renderClassroom();
+  if (!lesson || !lesson.dbModuleId) return;
+
+  try {
+    const res = await apiFetch(`/api/courses/modules/${lesson.dbModuleId}/toggle-complete`, { method: "POST" });
+    if (res.completed) completedModuleIds.add(lesson.dbModuleId);
+    else completedModuleIds.delete(lesson.dbModuleId);
+    renderClassroom();
+    notify(res.completed ? "Module marked complete in DB!" : "Module unchecked.", "ok");
+  } catch (err) {
+    notify("Could not update progress: " + err.message, "error");
+  }
 }
 
 function nextLesson() {
@@ -406,9 +622,106 @@ function nextLesson() {
   renderClassroom();
 }
 
+async function claimCertificate(courseId) {
+  if (!authToken) {
+    openAuthModal("login");
+    return;
+  }
+  try {
+    const cert = await apiFetch(`/api/courses/${courseId}/certificate`);
+    document.getElementById("certStudentName").textContent = (currentUser && currentUser.fullName) || cert.studentEmail;
+    document.getElementById("certCourseTitle").textContent = `${cert.courseTitle} (${cert.level})`;
+    document.getElementById("certMeta").textContent =
+      `Credential ID: ${cert.certificateCode} • Issued on ${new Date(cert.issuedAt).toLocaleDateString()}`;
+    document.getElementById("certModal").classList.remove("hidden");
+  } catch (err) {
+    notify(err.message, "error");
+  }
+}
+
+/* DOUBT FORUM */
+async function loadModuleDoubts(moduleId) {
+  const listEl = document.getElementById("doubtsList");
+  const badgeEl = document.getElementById("doubtCountBadge");
+  if (!moduleId) return;
+  try {
+    const doubts = await apiFetch(`/api/courses/modules/${moduleId}/doubts`);
+    const items = Array.isArray(doubts) ? doubts : [];
+    badgeEl.textContent = `${items.length} Question${items.length === 1 ? "" : "s"}`;
+    if (!items.length) {
+      listEl.innerHTML = `<p style="color:var(--text-muted);font-size:0.88rem;">No doubts posted on this module yet. Be the first to ask!</p>`;
+      return;
+    }
+    listEl.innerHTML = items.map(d => `
+      <div style="padding:0.9rem;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);margin-bottom:0.75rem;">
+        <div style="font-size:0.76rem;color:var(--text-muted);margin-bottom:0.25rem;">Asked by <strong>${d.askedByEmail}</strong></div>
+        <div style="font-weight:700;font-size:0.94rem;margin-bottom:0.5rem;">Q: ${d.question}</div>
+        ${d.answer
+          ? `<div style="padding:0.65rem 0.8rem;border-radius:8px;background:var(--success-bg);color:var(--ink);font-size:0.88rem;">
+               <strong>Verified Answer (${d.answeredByEmail}):</strong> ${d.answer}
+             </div>`
+          : `<div style="display:flex;gap:0.5rem;margin-top:0.4rem;">
+               <input id="reply-${d.id}" type="text" placeholder="Write an answer..." style="margin-bottom:0;font-size:0.84rem;" />
+               <button class="btn btn-outline" style="white-space:nowrap;" onclick="replyToDoubt(${d.id})">Reply</button>
+             </div>`
+        }
+      </div>`).join("");
+  } catch (err) {
+    listEl.innerHTML = `<p style="color:var(--danger);font-size:0.86rem;">Could not load doubts: ${err.message}</p>`;
+  }
+}
+
+async function handleAskDoubt(e) {
+  e.preventDefault();
+  if (!authToken) {
+    openAuthModal("login");
+    notify("Sign in to post a doubt.", "ok");
+    return;
+  }
+  const course = allCourses.find(c => c.id === activeCourseId) || allCourses[0];
+  const current = getCourseLessons(course)[activeLessonIndex];
+  if (!current || !current.dbModuleId) return;
+
+  const input = document.getElementById("doubtInput");
+  try {
+    await apiFetch(`/api/courses/modules/${current.dbModuleId}/doubts`, {
+      method: "POST",
+      body: JSON.stringify({ question: input.value })
+    });
+    input.value = "";
+    notify("Doubt posted to module Q&A!", "ok");
+    await loadModuleDoubts(current.dbModuleId);
+  } catch (err) {
+    notify("Could not post doubt: " + err.message, "error");
+  }
+}
+
+async function replyToDoubt(doubtId) {
+  if (!authToken) {
+    openAuthModal("login");
+    notify("Sign in to reply to doubts.", "ok");
+    return;
+  }
+  const replyInput = document.getElementById(`reply-${doubtId}`);
+  if (!replyInput || !replyInput.value.trim()) return;
+  try {
+    await apiFetch(`/api/courses/doubts/${doubtId}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ answer: replyInput.value })
+    });
+    notify("Answer posted & student notified!", "ok");
+    const course = allCourses.find(c => c.id === activeCourseId) || allCourses[0];
+    const current = getCourseLessons(course)[activeLessonIndex];
+    await loadModuleDoubts(current.dbModuleId);
+  } catch (err) {
+    notify("Reply failed: " + err.message, "error");
+  }
+}
+
 function renderMyLearning() {
   document.getElementById("mlEnrolledCount").textContent = enrolledIds.size;
-  document.getElementById("mlLessonsDone").textContent = completedLessons.size;
+  document.getElementById("mlLessonsDone").textContent = completedModuleIds.size;
+  loadQuizStats();
 
   const container = document.getElementById("myLearningList");
   const myCourses = allCourses.filter(c => enrolledIds.has(c.id));
@@ -417,7 +730,7 @@ function renderMyLearning() {
     container.innerHTML = `
       <div class="panel-card" style="grid-column:1/-1;text-align:center;padding:2.2rem;">
         <h3>You haven't enrolled in any courses yet</h3>
-        <p style="color:var(--text-muted);margin:0.5rem 0 1rem;">Sign in as a student and enroll in a batch to unlock your dashboard.</p>
+        <p style="color:var(--text-muted);margin:0.5rem 0 1rem;">Enroll in a batch from the catalog to unlock your dashboard and certificate track.</p>
         <button class="btn btn-primary" onclick="navigate('explore')">Explore Courses</button>
       </div>`;
     return;
@@ -425,8 +738,11 @@ function renderMyLearning() {
 
   container.innerHTML = myCourses.map((c, idx) => {
     const lessons = getCourseLessons(c);
-    const done = lessons.filter(l => completedLessons.has(l.id)).length;
-    const pct = Math.round((done / lessons.length) * 100);
+    const done = lessons.filter(l => completedModuleIds.has(l.dbModuleId)).length;
+    const pct = lessons.length ? Math.round((done / lessons.length) * 100) : 0;
+    const certBtn = pct === 100
+      ? `<button class="btn btn-enrolled" style="width:100%;margin-top:0.5rem;" onclick="claimCertificate(${c.id})">&#127942; View Completion Certificate</button>`
+      : "";
     return `
       <article class="course-card">
         <div class="course-thumb thumb-${idx % 4}">
@@ -442,19 +758,40 @@ function renderMyLearning() {
             <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
             <p style="font-size:0.8rem;color:var(--text-muted);">${done} of ${lessons.length} modules completed</p>
           </div>
-          <button class="btn btn-primary" style="width:100%;" onclick="openClassroom(${c.id})">Resume Classroom</button>
+          <div>
+            <button class="btn btn-primary" style="width:100%;" onclick="openClassroom(${c.id})">Resume Classroom</button>
+            ${certBtn}
+          </div>
         </div>
       </article>`;
   }).join("");
 }
 
-function renderQuiz() {
-  const topics = Object.keys(QUIZ_BANK);
-  document.getElementById("quizTopicPills").innerHTML = topics.map(t =>
-    `<button class="pill ${activeQuizTopic === t ? "active" : ""}" onclick="activeQuizTopic='${t}';quizAnswers={};renderQuiz()">${t}</button>`
-  ).join("");
+/* DATABASE-BACKED QUIZZES */
+async function loadQuizzes() {
+  try {
+    quizBank = await apiFetch("/api/courses/quizzes");
+    const topics = Object.keys(quizBank);
+    if (topics.length && (!activeQuizTopic || !quizBank[activeQuizTopic])) {
+      activeQuizTopic = topics[0];
+    }
+    renderQuiz();
+  } catch (err) {
+    document.getElementById("quizBody").innerHTML =
+      `<p style="color:var(--danger);">Could not load quizzes: ${err.message}</p>`;
+  }
+}
 
-  const questions = QUIZ_BANK[activeQuizTopic];
+function renderQuiz() {
+  const topics = Object.keys(quizBank);
+  if (!topics.length) return;
+
+  document.getElementById("quizTopicPills").innerHTML = topics.map(t => {
+    const safe = t.replace(/'/g, "\\'");
+    return `<button class="pill ${activeQuizTopic === t ? "active" : ""}" onclick="activeQuizTopic='${safe}';quizAnswers={};renderQuiz()">${t}</button>`;
+  }).join("");
+
+  const questions = quizBank[activeQuizTopic] || [];
   document.getElementById("quizHeaderTitle").textContent = `${activeQuizTopic} Practice Set`;
 
   let correctCount = 0;
@@ -462,9 +799,6 @@ function renderQuiz() {
     if (quizAnswers[qIdx] === item.answer) correctCount++;
   });
   document.getElementById("quizScoreBadge").textContent = `Score: ${correctCount} / ${questions.length}`;
-  if (Object.keys(quizAnswers).length > 0) {
-    document.getElementById("mlQuizAvg").textContent = `${Math.round((correctCount / questions.length) * 100)}%`;
-  }
 
   document.getElementById("quizBody").innerHTML = questions.map((item, qIdx) => {
     const chosen = quizAnswers[qIdx];
@@ -485,6 +819,30 @@ function renderQuiz() {
   }).join("");
 }
 
+async function submitQuizAttempt() {
+  if (!authToken) {
+    openAuthModal("login");
+    notify("Sign in to save your quiz score.", "ok");
+    return;
+  }
+  const questions = quizBank[activeQuizTopic] || [];
+  if (!questions.length) return;
+  let score = 0;
+  questions.forEach((item, idx) => {
+    if (quizAnswers[idx] === item.answer) score++;
+  });
+  try {
+    await apiFetch("/api/courses/quizzes/submit", {
+      method: "POST",
+      body: JSON.stringify({ topic: activeQuizTopic, score, total: questions.length })
+    });
+    notify(`Saved score (${score}/${questions.length}) to your profile!`, "ok");
+    await loadQuizStats();
+  } catch (err) {
+    notify("Failed to save score: " + err.message, "error");
+  }
+}
+
 async function enrollCourse(courseId) {
   if (!authToken) {
     openAuthModal("login");
@@ -498,27 +856,59 @@ async function enrollCourse(courseId) {
     });
     await loadMyEnrollments();
     updateUI();
-
-    const course = allCourses.find(c => c.id === courseId);
-    if (currentUser && currentUser.email) {
-      await apiFetch("/api/notifications", {
-        method: "POST",
-        body: JSON.stringify({
-          recipientEmail: currentUser.email,
-          title: "Course Enrollment Confirmed",
-          message: `You are now enrolled in ${course ? course.title : "Course #" + courseId}.`
-        })
-      }).catch(() => {});
-    }
-    notify("Enrolled! Synced with database.", "ok");
-    await loadNotifications();
+    notify("Enrolled! Service-to-service notification dispatched.", "ok");
+    setTimeout(() => loadNotifications(), 600);
   } catch (err) {
     notify("Enrollment failed: " + err.message, "error");
   }
 }
 
+/* Dynamic Module Builder in Educator Studio */
+function initStudioModules() {
+  const container = document.getElementById("studioModulesContainer");
+  if (!container) return;
+  container.innerHTML = "";
+  addStudioModuleRow("Module 1: Core Architecture & Setup", "https://www.youtube.com/embed/9SGDpanrc8U", "Foundations, domain boundaries, and initial setup.");
+  addStudioModuleRow("Module 2: Production API & Security", "https://www.youtube.com/embed/7Q17ubqLfaM", "JWT authentication, DTO validation, and integration testing.");
+}
+
+function addStudioModuleRow(title = "", videoUrl = "", summary = "") {
+  const container = document.getElementById("studioModulesContainer");
+  const idx = container.children.length + 1;
+  const row = document.createElement("div");
+  row.className = "studio-mod-row";
+  row.style.cssText = "padding:0.9rem;border:1px solid var(--border);border-radius:10px;background:var(--surface-alt);margin-bottom:0.75rem;";
+  row.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <strong style="font-size:0.84rem;color:var(--primary);">Chapter #${idx}</strong>
+      <button type="button" class="btn btn-ghost" style="padding:0.2rem 0.5rem;font-size:0.78rem;" onclick="this.closest('.studio-mod-row').remove()">Remove</button>
+    </div>
+    <div class="form-2col">
+      <div>
+        <label>Module Title</label>
+        <input class="mod-title" type="text" value="${title}" placeholder="Module title" required />
+      </div>
+      <div>
+        <label>Video Lecture URL (YouTube / Embed)</label>
+        <input class="mod-video" type="text" value="${videoUrl}" placeholder="https://www.youtube.com/watch?v=..." />
+      </div>
+    </div>
+    <label>Lecture Notes / Summary</label>
+    <input class="mod-summary" type="text" value="${summary}" placeholder="Key concepts covered in this lecture" style="margin-bottom:0;" />
+  `;
+  container.appendChild(row);
+}
+
 async function handleCreateCourse(e) {
   e.preventDefault();
+  const rows = [...document.querySelectorAll(".studio-mod-row")];
+  const modules = rows.map((row, idx) => ({
+    title: row.querySelector(".mod-title").value.trim(),
+    orderIndex: idx + 1,
+    summary: row.querySelector(".mod-summary").value.trim(),
+    videoUrl: row.querySelector(".mod-video").value.trim()
+  })).filter(m => m.title);
+
   try {
     await apiFetch("/api/courses", {
       method: "POST",
@@ -527,17 +917,16 @@ async function handleCreateCourse(e) {
         level: document.getElementById("courseLevel").value,
         description: document.getElementById("courseDesc").value,
         status: "PUBLISHED",
-        modules: [
-          { title: "Module 1: Core Architecture & Setup", orderIndex: 1, summary: "Project foundations and service contracts." },
-          { title: "Module 2: Production API & Security", orderIndex: 2, summary: "Validation, JWT auth, and integration testing." }
-        ]
+        modules
       })
     });
     document.getElementById("courseTitle").value = "";
     document.getElementById("courseDesc").value = "";
-    notify("New course + modules published!", "ok");
+    initStudioModules();
+    notify("New video course published to catalog!", "ok");
     await loadCourses();
-    navigate("explore");
+    if (isStaffUser()) await loadAdminOverview();
+    navigate("admin");
   } catch (err) {
     notify("Failed to publish course: " + err.message, "error");
   }
@@ -599,6 +988,8 @@ document.getElementById("classroomCourseSelect").addEventListener("change", (e) 
   renderClassroom();
 });
 
+initStudioModules();
 checkGateway();
 loadCourses();
+loadQuizzes();
 syncSession();
